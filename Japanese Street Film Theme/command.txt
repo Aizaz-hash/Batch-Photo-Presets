@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Japanese Street Film Theme\Apply-JapaneseStreetFilm.ps1" -In "D:\MyPhotos"
