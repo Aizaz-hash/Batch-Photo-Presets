@@ -1,0 +1,5 @@
+[
+ ["image.mode.bits16",{}],
+ ["filter.cameraRaw",{"exposure":0.14,"highlights":-34,"temperature":1,"tint":1,"contrast":8,"shadows":24,"whites":8,"blacks":-6,"texture":10,"clarity":8,"vibrance":6,"saturation":-3,"pointCurve":[[0,2],[64,64],[128,132],[192,200],[255,254]],"hslLum":[0,5,0,0,0,0,0,0],"sharpenAmount":55,"sharpenRadius":1,"sharpenMasking":45,"noiseColor":20}],
+ ["image.mode.bits8",{}]
+]

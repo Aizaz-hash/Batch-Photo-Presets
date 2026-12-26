@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Minimalist Clean Theme\Apply-MinimalistClean.ps1" -In "D:\MyPhotos"
