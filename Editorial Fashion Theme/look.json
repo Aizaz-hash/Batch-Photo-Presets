@@ -1,0 +1,5 @@
+[
+ ["image.mode.bits16",{}],
+ ["filter.cameraRaw",{"exposure":0.04,"highlights":-40,"temperature":2,"tint":1,"contrast":30,"shadows":14,"whites":14,"blacks":-20,"texture":18,"clarity":20,"dehaze":4,"vibrance":10,"saturation":0,"pointCurve":[[0,2],[64,54],[128,130],[192,204],[255,252]],"hslSat":[-8,-20,4,-10,4,2,0,4],"hslLum":[0,12,0,-8,0,-10,0,0],"gradeShadows":{"hue":225,"sat":10,"lum":0},"gradeMidtones":{"hue":25,"sat":4,"lum":0},"gradeHighlights":{"hue":45,"sat":7,"lum":0},"gradeBlending":45,"sharpenAmount":55,"sharpenRadius":1,"sharpenMasking":45,"noiseColor":20}],
+ ["image.mode.bits8",{}]
+]

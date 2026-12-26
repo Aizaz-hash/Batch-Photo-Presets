@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Fine Art Black & White Theme\Apply-FineArtBlackWhite.ps1" -In "D:\MyPhotos"

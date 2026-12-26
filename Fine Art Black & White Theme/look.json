@@ -1,0 +1,7 @@
+[
+ ["image.mode.bits16",{}],
+ ["layer.newAdjustmentLayer.channelMixer",{"monochrome":true,"gray":[46,42,12,0]}],
+ ["layer.flattenImage",{}],
+ ["filter.cameraRaw",{"exposure":-0.1,"highlights":-45,"contrast":30,"shadows":22,"whites":14,"blacks":-20,"texture":16,"clarity":26,"dehaze":6,"pointCurve":[[0,0],[64,50],[128,124],[192,198],[255,252]],"sharpenAmount":50,"sharpenMasking":45,"grainAmount":14,"grainSize":25,"vignetteAmount":-16,"vignetteMidpoint":45,"vignetteFeather":95}],
+ ["image.mode.bits8",{}]
+]
