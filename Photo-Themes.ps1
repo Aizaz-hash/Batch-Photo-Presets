@@ -3,7 +3,10 @@
 [CmdletBinding(PositionalBinding=$false)]
 param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Photos,[int]$AtOnce=3,[switch]$NoOpen)
 Add-Type -AssemblyName System.Drawing
-$types='^\.(jpe?g|png|tiff?)$'
+$cli='C:\Program Files\ArtCraft\PhotoCraft\photocraft-cli.exe'
+# Photo types: ordinary, other pictures, and camera RAW
+$kinds='jpg jpeg jpe jfif png tif tiff','bmp dib gif webp heic heif hif avif jxl jxr wdp jp2 j2c tga dds dpx exr hdr ppm pgm pbm pcx qoi psd psb pcraft','3fr arw cr2 cr3 crw dcr dng erf fff iiq kdc mef mos mrw nef nrw orf pef raf rw2 rwl sr2 srf srw x3f'
+$types='^\.('+(($kinds -join ' ') -replace ' ','|')+')$'; $ordinary='^\.('+($kinds[0] -replace ' ','|')+')$'
 if(-not $Photos){ $Photos=@((Read-Host 'Photo folder or photo').Trim('" ')) }
 $items=@(Get-Item -LiteralPath $Photos -ErrorAction SilentlyContinue)
 if(-not $items.Count){ 'That folder or photo was not found.'; exit 1 }
@@ -11,8 +14,8 @@ if($items[0].PSIsContainer){ $folder=$items[0].FullName; $list=@(Get-ChildItem -
 else {
   $list=@($items | Where-Object {-not $_.PSIsContainer -and $_.Extension -match $types}); $folder=$items[0].DirectoryName
   if(@($list | Where-Object DirectoryName -ne $folder).Count){ 'Please choose photos from one folder at a time.'; exit 1 }
-  $only=@($list | ForEach-Object BaseName) }
-if(-not $list.Count){ 'No JPG, PNG or TIFF photos found there.'; exit 1 }
+  $only=@($list | ForEach-Object Name) }
+if(-not $list.Count){ 'No photos found there.'; exit 1 }
 
 # Every "... Theme" folder next to this file
 $themes=@(Get-ChildItem -LiteralPath $PSScriptRoot -Directory -Filter '* Theme' | ForEach-Object {
@@ -22,6 +25,22 @@ if(-not $themes.Count){ 'No theme folders found next to this file.'; exit 1 }
 
 $work=Join-Path ([IO.Path]::GetTempPath()) 'PhotoThemes'; New-Item -ItemType Directory -Force $work | Out-Null
 
+# RAW and other special types are first opened as a 16-bit picture to edit, plus a plain JPG to measure.
+# PhotoCraft opens them; for types it cannot open, Windows is tried.
+function Open-Special($path){
+  $tmp=Join-Path ([IO.Path]::GetTempPath()) ('photo_'+[guid]::NewGuid().ToString('N')); $r=@{Edit="$tmp.tif";Look="$tmp.jpg"}
+  $said=& $cli run $path --cmd image.mode.rgb --cmd image.mode.bits16 --out $r.Edit 2>&1
+  if(-not (Test-Path $r.Edit)){
+    try{
+      Add-Type -AssemblyName PresentationCore,WindowsBase
+      $s=[IO.File]::OpenRead($path)
+      try{ $pic=[Windows.Media.Imaging.BitmapDecoder]::Create($s,'None','OnLoad').Frames[0] } finally { $s.Dispose() }
+      $e=New-Object Windows.Media.Imaging.TiffBitmapEncoder; $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create((New-Object Windows.Media.Imaging.FormatConvertedBitmap $pic,([Windows.Media.PixelFormats]::Rgb48),$null,0)))
+      $s=[IO.File]::Create($r.Edit); try{ $e.Save($s) } finally { $s.Dispose() }
+    } catch { Remove-Item $r.Edit -ErrorAction SilentlyContinue; throw "PhotoCraft and Windows could not open this file. $(($said | Where-Object {"$_" -match 'error:'} | Select-Object -First 1) -replace '^.*?error: ','')" } }
+  $said=& $cli run $r.Edit --cmd image.mode.bits8 --out $r.Look --quality 95 2>&1
+  if(-not (Test-Path $r.Look)){ Remove-Item $r.Edit -ErrorAction SilentlyContinue; throw 'This photo could not be prepared for editing.' }
+  $r }
 function Open-Upright($path){
   $i=[Drawing.Image]::FromFile($path)
   if($i.PropertyIdList -contains 274){ $turn=@{2='RotateNoneFlipX';3='Rotate180FlipNone';4='Rotate180FlipX';5='Rotate90FlipX';6='Rotate90FlipNone';7='Rotate270FlipX';8='Rotate270FlipNone'}[[int]$i.GetPropertyItem(274).Value[0]]
@@ -31,8 +50,9 @@ function Open-Upright($path){
 # Makes one numbered picture showing the photo in every theme
 function New-Preview($photo){
   $run=Join-Path $work ([guid]::NewGuid().ToString('N')); New-Item -ItemType Directory $run | Out-Null
-  $i=Open-Upright $photo.FullName; $k=[Math]::Min(1.0,1000/[Math]::Max($i.Width,$i.Height)); $small=Join-Path $run 'photo.png'
-  $b=New-Object Drawing.Bitmap $i,([int]($i.Width*$k)),([int]($i.Height*$k)); $b.Save($small,[Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); $i.Dispose()
+  $special=$null; $from=$photo.FullName; if($photo.Extension -notmatch $ordinary){ $special=Open-Special $from; $from=$special.Look }
+  $i=Open-Upright $from; $k=[Math]::Min(1.0,1000/[Math]::Max($i.Width,$i.Height)); $small=Join-Path $run 'photo.png'
+  $b=New-Object Drawing.Bitmap $i,([int]($i.Width*$k)),([int]($i.Height*$k)); $b.Save($small,[Drawing.Imaging.ImageFormat]::Png); $b.Dispose(); $i.Dispose(); if($special){ Remove-Item $special.Edit,$special.Look -ErrorAction SilentlyContinue }
   # Four workers share the themes between them
   $jobs=0..3 | ForEach-Object { $w=$_; $mine=@(for($n=$w;$n -lt $themes.Count;$n+=4){ "$n|$($themes[$n].Script)" })
     if($mine.Count){ Start-Job -ArgumentList $small,$run,$mine { param($small,$run,$mine)
@@ -59,8 +79,7 @@ $at=[int][Math]::Floor($list.Count/2); $show=$true
 while($true){
   if($show){
     "`nMaking a preview with $($list[$at].Name) ..."
-    $preview=New-Preview $list[$at]; "Preview: $preview"
-    if(-not $NoOpen){ Start-Process -FilePath $preview }
+    try{ $preview=New-Preview $list[$at]; "Preview: $preview"; if(-not $NoOpen){ Start-Process -FilePath $preview } }catch{ "No preview: $($_.Exception.Message)" }
     $show=$false }
   ''; for($n=0;$n -lt $themes.Count;$n++){ '{0,3}  {1}' -f ($n+1),$themes[$n].Name }
   $pick="$(Read-Host "`nTheme number (N = preview another photo, Enter = finish)")".Trim()

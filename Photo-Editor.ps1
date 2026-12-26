@@ -91,7 +91,10 @@ public class PhotoItem : INotifyPropertyChanged {
         <Button x:Name="Previous" Content="Previous"/><Button x:Name="Compare" Content="Show original" MinWidth="120" Margin="8,0"/><Button x:Name="Next" Content="Next"/></StackPanel>
       <Border Background="#141414"><Grid>
         <TextBlock x:Name="Empty" Text="Add photos to start, or drop them here" Foreground="#BDBDBD" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        <Image x:Name="Preview" AutomationProperties.Name="Preview" Stretch="Uniform" StretchDirection="DownOnly" Margin="8"/></Grid></Border>
+        <Image x:Name="Preview" AutomationProperties.Name="Preview" Stretch="Uniform" StretchDirection="DownOnly" Margin="8"/>
+        <Border x:Name="Wait" Visibility="Collapsed" Background="#E6202020" CornerRadius="6" Padding="24,16" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <StackPanel><TextBlock x:Name="WaitText" AutomationProperties.LiveSetting="Polite" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+            <ProgressBar x:Name="WaitBar" Width="240" Height="6" Background="#3A3A3A" Foreground="#F0A830" BorderThickness="0"/></StackPanel></Border></Grid></Border>
     </DockPanel>
 
     <DockPanel Grid.Column="2">
@@ -122,7 +125,33 @@ $window=[Windows.Markup.XamlReader]::Load((New-Object Xml.XmlNodeReader $xaml))
 $ui=@{}; $xaml.SelectNodes('//*[@*[local-name()="Name" and namespace-uri()="http://schemas.microsoft.com/winfx/2006/xaml"]]') | ForEach-Object {
   $n=$_.GetAttribute('Name','http://schemas.microsoft.com/winfx/2006/xaml'); $c=$window.FindName($n); if($c){ $ui[$n]=$c } }
 
-$types='^\.(jpe?g|png|tiff?)$'
+$cli='C:\Program Files\ArtCraft\PhotoCraft\photocraft-cli.exe'
+# Photo types: ordinary, other pictures, and camera RAW
+$kinds='jpg jpeg jpe jfif png tif tiff','bmp dib gif webp heic heif hif avif jxl jxr wdp jp2 j2c tga dds dpx exr hdr ppm pgm pbm pcx qoi psd psb pcraft','3fr arw cr2 cr3 crw dcr dng erf fff iiq kdc mef mos mrw nef nrw orf pef raf rw2 rwl sr2 srf srw x3f'
+$types='^\.('+(($kinds -join ' ') -replace ' ','|')+')$'; $ordinary='^\.('+($kinds[0] -replace ' ','|')+')$'
+# The edited copy keeps the photo's name. If DSC_1.JPG and DSC_1.NEF are together, the second becomes DSC_1_NEF.jpg
+function Get-OutName($path){
+  $f=Get-Item -LiteralPath $path
+  $same=@(Get-ChildItem -LiteralPath $f.DirectoryName -File | Where-Object { $_.BaseName -eq $f.BaseName -and $_.Extension -match $types } | Sort-Object @{Expression={$_.Extension -notmatch '^\.jpe?g$'}},Extension)
+  if($same.Count -lt 2 -or $same[0].Name -eq $f.Name){ $f.BaseName } else { $f.BaseName+'_'+$f.Extension.TrimStart('.').ToUpper() } }
+$openCode=@'
+# RAW and other special types are first opened as a 16-bit picture to edit, plus a plain JPG to measure.
+# PhotoCraft opens them; for types it cannot open, Windows is tried.
+function Open-Special($path){
+  $tmp=Join-Path ([IO.Path]::GetTempPath()) ('photo_'+[guid]::NewGuid().ToString('N')); $r=@{Edit="$tmp.tif";Look="$tmp.jpg"}
+  $said=& $cli run $path --cmd image.mode.rgb --cmd image.mode.bits16 --out $r.Edit 2>&1
+  if(-not (Test-Path $r.Edit)){
+    try{
+      Add-Type -AssemblyName PresentationCore,WindowsBase
+      $s=[IO.File]::OpenRead($path)
+      try{ $pic=[Windows.Media.Imaging.BitmapDecoder]::Create($s,'None','OnLoad').Frames[0] } finally { $s.Dispose() }
+      $e=New-Object Windows.Media.Imaging.TiffBitmapEncoder; $e.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create((New-Object Windows.Media.Imaging.FormatConvertedBitmap $pic,([Windows.Media.PixelFormats]::Rgb48),$null,0)))
+      $s=[IO.File]::Create($r.Edit); try{ $e.Save($s) } finally { $s.Dispose() }
+    } catch { Remove-Item $r.Edit -ErrorAction SilentlyContinue; throw "PhotoCraft and Windows could not open this file. $(($said | Where-Object {"$_" -match 'error:'} | Select-Object -First 1) -replace '^.*?error: ','')" } }
+  $said=& $cli run $r.Edit --cmd image.mode.bits8 --out $r.Look --quality 95 2>&1
+  if(-not (Test-Path $r.Look)){ Remove-Item $r.Edit -ErrorAction SilentlyContinue; throw 'This photo could not be prepared for editing.' }
+  $r }
+'@
 $items=New-Object 'System.Collections.ObjectModel.ObservableCollection[PhotoItem]'; $ui.PhotoList.ItemsSource=$items
 $themes=@(Get-ChildItem -LiteralPath $PSScriptRoot -Directory -Filter '* Theme' | ForEach-Object {
   $s=@(Get-ChildItem -LiteralPath $_.FullName -File -Filter 'Apply-*.ps1')[0]
@@ -134,14 +163,15 @@ $work=Join-Path ([IO.Path]::GetTempPath()) ('PhotoThemes\editor-'+[guid]::NewGui
 $pool=[RunspaceFactory]::CreateRunspacePool(1,4); $pool.Open()
 $tasks=New-Object Collections.ArrayList
 $script:current=$null; $script:showOriginal=$false; $script:bulk=$false; $script:serial=0
-$script:previewOn=$true; $script:trials=@{}; $script:trialRunning=$false; $script:trialDue=$null
+$script:previewOn=$true; $script:trials=@{}; $script:trialDue=$null; $script:shownItem=$null
 $script:busy=''; $script:batch=$null; $script:lastOut=$null
 $script:outDir=if($Out){ [IO.Path]::GetFullPath($Out) }else{ $null }
 
 # ---- Background work ----
 # A small upright copy, used for the thumbnail and for trying themes quickly
-$loadCode={ param($path,$dest)
+$loadCode={ param($path,$dest,$cli,$ordinary,$openCode)
   Add-Type -AssemblyName System.Drawing
+  $special=$null; if([IO.Path]::GetExtension($path) -notmatch $ordinary){ . ([scriptblock]::Create($openCode)); $special=Open-Special $path; $path=$special.Look }
   $i=[Drawing.Image]::FromFile($path)
   try{
     if($i.PropertyIdList -contains 274){ $turn=@{2='RotateNoneFlipX';3='Rotate180FlipNone';4='Rotate180FlipX';5='Rotate90FlipX';6='Rotate90FlipNone';7='Rotate270FlipX';8='Rotate270FlipNone'}[[int]$i.GetPropertyItem(274).Value[0]]; if($turn){ $i.RotateFlip($turn) } }
@@ -149,7 +179,7 @@ $loadCode={ param($path,$dest)
     $jpg=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
     $q=New-Object Drawing.Imaging.EncoderParameters 1; $q.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),95L
     $b.Save($dest,$jpg,$q); $b.Dispose()
-  } finally { $i.Dispose() } }
+  } finally { $i.Dispose(); if($special){ Remove-Item $special.Edit,$special.Look -ErrorAction SilentlyContinue } } }
 # Apply: the theme script's own single-photo mode, on the small copy
 $applyCode={ param($script,$small,$out,$strength)
   [void](New-Item -ItemType Directory -Force $out); & $script -In $out -One $small -Out $out -Strength $strength }
@@ -171,8 +201,12 @@ function Get-Trial {
 function Request-Preview($wait=0){ $script:trialDue=[DateTime]::Now.AddMilliseconds($wait) }
 function Start-Preview {
   $script:trialDue=$null; $w=Get-Trial
-  if($w -and -not $script:trials.ContainsKey($w.Key) -and -not $script:trialRunning){
-    $script:trialRunning=$true; $script:serial++
+  # Only the newest choice matters: stop any preview that is no longer wanted
+  $running=$false
+  foreach($x in @($tasks | Where-Object { $_.Kind -eq 'preview' -and -not $_.Stopped })){
+    if($w -and $x.Values[4] -eq $w.Key){ $running=$true } else { $x.Stopped=$true; [void]$x.Shell.BeginStop($null,$null) } }
+  if($w -and -not $script:trials.ContainsKey($w.Key) -and -not $running){
+    $script:serial++
     Start-Work 'preview' $w.Item $applyCode @($w.Theme.Script,$w.Item.Small,(Join-Path $work "p$($script:serial)"),$w.Strength,$w.Key) }
   Show-Current }
 
@@ -195,22 +229,27 @@ function Update-Screen {
   $ui.OutText.Text=if($script:outDir){$script:outDir}else{'A folder named after the theme, next to your photos'}; $ui.OutText.ToolTip=$ui.OutText.Text
   $ui.Previous.IsEnabled=$ui.Next.IsEnabled=$items.Count -gt 1 }
 
+function Show-Wait($text){ $ui.WaitText.Text=$text; $ui.WaitBar.IsIndeterminate=[bool]$text; $ui.Wait.Visibility=if($text){'Visible'}else{'Collapsed'} }
+
 function Show-Current {
   $c=$script:current
   $ui.Empty.Visibility=if($items.Count){'Collapsed'}else{'Visible'}; $w=Get-Trial; $ui.Compare.IsEnabled=[bool]($c -and ($c.Result -or $w)); $ui.PreviewSwitch.Content="Preview: $(if($script:previewOn){'on'}else{'off'})"
   $ui.Compare.Content=if($script:showOriginal){'Show edited'}else{'Show original'}
-  $ui.Preview.Source=$null; $ui.ShownName.Text=''; $ui.ShownState.Text=''
+  Show-Wait ''; if($script:shownItem -ne $c){ $ui.Preview.Source=$null }; $ui.ShownName.Text=''; $ui.ShownState.Text=''
   if(-not $c){ return }
   $ui.ShownName.Text=$c.Name
-  if($c.State -eq 'loading'){ $ui.ShownState.Text='Loading...'; return }
+  if($c.State -eq 'loading'){ $ui.ShownState.Text='Loading...'; Show-Wait 'Opening photo...'; return }
   if($c.State -eq 'error'){ $ui.ShownState.Text='This photo could not be opened'; return }
-  $file=$c.Small; $text='Original'
+  $file=$c.Small; $text='Original'; $waiting=''
   if(-not $script:showOriginal){
     if($c.Result){ $file=$c.Result; $text="$(Get-Look $c) (applied)" }
     if($w -and -not ($c.Result -and $c.Script -eq $w.Theme.Script -and $c.Strength -eq $w.Strength)){
       $made=$script:trials[$w.Key]
-      if($made){ $file=$made; $text="$($w.Text) (preview, not applied)" } elseif($script:trials.ContainsKey($w.Key)){ $text="$($w.Text) could not be previewed" } else { $text="Previewing $($w.Text)..." } } }
-  $ui.ShownState.Text=$text; $ui.Preview.Source=Open-Picture $file }
+      if($made){ $file=$made; $text="$($w.Text) (preview, not applied)" } elseif($script:trials.ContainsKey($w.Key)){ $text="$($w.Text) could not be previewed" } else { $text="Previewing $($w.Text)..."; $waiting=$text } } }
+  if($c.Badge -eq 'Applying...'){ $waiting="Applying $($script:batch.Theme)..." }
+  $ui.ShownState.Text=$text; Show-Wait $waiting
+  # While waiting, the last picture of this photo stays on screen
+  if(-not ($waiting -and $script:shownItem -eq $c)){ $ui.Preview.Source=Open-Picture $file; $script:shownItem=$c } }
 
 function Set-Current($i){
   if($script:current){ $script:current.IsCurrent=$false }
@@ -237,10 +276,10 @@ function Add-Photos($paths){
   foreach($f in $files){
     if($have[$f.FullName]){ continue }; $have[$f.FullName]=1; $new++
     $i=New-Object PhotoItem; $i.Path=$f.FullName; $i.Folder=$f.DirectoryName; $i.Name=$f.Name; $i.BaseName=$f.BaseName; $i.State='loading'; $i.Badge='Loading...'; $i.Strength=100
-    $script:serial++; $i.Small=Join-Path $work "$($script:serial).jpg"; $items.Add($i); Start-Work 'load' $i $loadCode @($i.Path,$i.Small) }
+    $script:serial++; $i.Small=Join-Path $work "$($script:serial).jpg"; $items.Add($i); Start-Work 'load' $i $loadCode @($i.Path,$i.Small,$cli,$ordinary,$openCode) }
   if($new){ Set-Status "Added $(Get-Noun $new). Click photos to select them." }
   elseif($files.Count){ Set-Status 'Those photos are already in the list.' }
-  else { Set-Status 'No JPG, PNG or TIFF photos found there.' 'bad' }
+  else { Set-Status 'No photos found there.' 'bad' }
   if(-not $script:current -and $items.Count){ Set-Current $items[0] }
   Update-Screen }
 
@@ -249,21 +288,21 @@ function Invoke-Apply {
   if($script:busy -or -not $theme -or -not $targets.Count){ return }
   $strength=[int]$ui.Strength.Value; $script:batch=@{Total=$targets.Count;Done=0;Failed=@();Theme=$theme.Name}
   Set-Busy 'apply' $targets.Count; Set-Status "Applying $($theme.Name) to $(Get-Noun $targets.Count)..."
-  foreach($i in $targets){ $script:serial++; $i.Badge='Applying...'; Start-Work 'apply' $i $applyCode @($theme.Script,$i.Small,(Join-Path $work "r$($script:serial)"),$strength,$theme.Name) } }
+  foreach($i in $targets){ $script:serial++; $i.Badge='Applying...'; Start-Work 'apply' $i $applyCode @($theme.Script,$i.Small,(Join-Path $work "r$($script:serial)"),$strength,$theme.Name) }
+  Show-Current }
 
 function Invoke-Export {
   $targets=@(Get-Selected | Where-Object { $_.State -eq 'ready' -and $_.Result }); if($script:busy -or -not $targets.Count){ return }
-  $noTheme=@(Get-Selected).Count-$targets.Count
+  $noTheme=@(Get-Selected | Where-Object { $_.State -eq 'ready' -and -not $_.Result }).Count
   if($script:outDir){
     $o=$script:outDir.TrimEnd('\')
     if(@($targets | Where-Object { $_.Folder.TrimEnd('\') -eq $o }).Count){ Set-Status 'That export folder holds the original photos. Choose a different folder, so your originals stay safe.' 'bad'; return } }
   # Exported photos keep their name and become JPG, so two photos must not end up with the same file name
-  $clash=@($targets | Group-Object { $(if($script:outDir){''}else{"$($_.Folder)|$($_.Theme)|$($_.Strength)|"})+$_.BaseName } | Where-Object Count -gt 1 | ForEach-Object { $_.Group[0].BaseName })
-  $clash+=@($targets | Where-Object { $t=$_; @(Get-ChildItem -LiteralPath $t.Folder -File | Where-Object { $_.BaseName -eq $t.BaseName -and $_.Extension -match $types }).Count -gt 1 } | ForEach-Object BaseName)
+  $clash=@($targets | Group-Object { $(if($script:outDir){''}else{"$($_.Folder)|$($_.Theme)|$($_.Strength)|"})+(Get-OutName $_.Path) } | Where-Object Count -gt 1 | ForEach-Object { $_.Group[0].BaseName })
   $clash=@($clash | Select-Object -Unique)
   if($clash.Count){ Set-Status "Nothing was exported: more than one photo is named $($clash -join ', '). Export them separately, or rename one." 'bad'; return }
   $jobs=@($targets | Group-Object { "$($_.Folder)|$($_.Script)|$($_.Strength)" } | ForEach-Object {
-    $f=$_.Group[0]; $go=@{ In=$f.Folder; Only=@($_.Group | ForEach-Object BaseName); Strength=$f.Strength }; if($script:outDir){ $go.Out=$script:outDir }
+    $f=$_.Group[0]; $go=@{ In=$f.Folder; Only=@($_.Group | ForEach-Object Name); Strength=$f.Strength }; if($script:outDir){ $go.Out=$script:outDir }
     @{ Script=$f.Script; Go=$go; Items=@($_.Group); Saved=$null } })
   $script:batch=@{Total=$targets.Count;Done=0;Read=0;Jobs=$jobs;Start=[DateTime]::Now.AddSeconds(-2);Errors=@();NoTheme=$noTheme}
   Set-Busy 'export' $targets.Count; Set-Status "Exporting $(Get-Noun $targets.Count) at full size..."
@@ -281,10 +320,10 @@ function Read-Export($t){
 function Complete-Export {
   $b=$script:batch; $made=0; $skipped=0; $failed=@(); $places=@()
   foreach($j in $b.Jobs){ foreach($i in $j.Items){
-    $file=if($j.Saved){ Join-Path $j.Saved ($i.BaseName+'.jpg') }; $f=if($file){ Get-Item -LiteralPath $file -ErrorAction SilentlyContinue }
-    if(-not $f){ $failed+=$i.Name; $i.Badge="$(Get-Look $i) - export failed" }
-    elseif($f.LastWriteTime -lt $b.Start){ $skipped++; $places+=$j.Saved; $i.Badge="$(Get-Look $i) - already there" }
-    else { $made++; $places+=$j.Saved; $i.Badge="$(Get-Look $i) - exported" } } }
+    $file=if($j.Saved){ Join-Path $j.Saved ((Get-OutName $i.Path)+'.jpg') }; $f=if($file){ Get-Item -LiteralPath $file -ErrorAction SilentlyContinue }
+    if(-not $f){ $failed+=$i.Name; $i.Badge="Export failed: $(Get-Look $i)" }
+    elseif($f.LastWriteTime -lt $b.Start){ $skipped++; $places+=$j.Saved; $i.Badge="Already there: $(Get-Look $i)" }
+    else { $made++; $places+=$j.Saved; $i.Badge="Exported: $(Get-Look $i)" } } }
   $places=@($places | Select-Object -Unique); $script:lastOut=if($places.Count){$places[0]}else{$null}
   $say=@(); if($made){ $say+="Exported $(Get-Noun $made) to $(if($places.Count -eq 1){$places[0]}else{"$($places.Count) folders"})." }
   if($skipped){ $say+="$(Get-Noun $skipped) not exported, because a file with that name is already in the folder. Nothing was overwritten." }
@@ -298,11 +337,11 @@ function Complete-Task($t){
   try{ [void]$t.Shell.EndInvoke($t.Handle) }catch{ $problem=$_.Exception.Message }
   if(-not $problem -and $t.Shell.Streams.Error.Count){ $problem="$($t.Shell.Streams.Error[0])" }
   if($t.Kind -eq 'load'){
-    if(Test-Path -LiteralPath $i.Small){ $i.State='ready'; $i.Badge='Original'; $i.Thumb=Open-Picture $i.Small 160 } else { $i.State='error'; $i.Badge='Cannot open'; Set-Status "$($i.Name) could not be opened. The file may be damaged." 'bad' }
+    if(Test-Path -LiteralPath $i.Small){ $i.State='ready'; $i.Badge='Original'; $i.Thumb=Open-Picture $i.Small 160 } else { $i.State='error'; $i.Badge='Cannot open'; Set-Status "$($i.Name) could not be opened. $(if($problem){$problem}else{'The file may be damaged.'})" 'bad' }
     if($i -eq $script:current){ Start-Preview } }
   elseif($t.Kind -eq 'preview'){
-    $file=Join-Path $t.Values[2] ([IO.Path]::GetFileName($i.Small)); $script:trialRunning=$false
-    $script:trials[$t.Values[4]]=if(Test-Path -LiteralPath $file){$file}else{''}; Start-Preview }
+    $file=Join-Path $t.Values[2] ([IO.Path]::GetFileName($i.Small)); 
+    if(-not $t.Stopped){ $script:trials[$t.Values[4]]=if(Test-Path -LiteralPath $file){$file}else{''}; Start-Preview } }
   elseif($t.Kind -eq 'apply'){
     $file=Join-Path $t.Values[2] ([IO.Path]::GetFileName($i.Small)); $b=$script:batch; $b.Done++; $ui.Progress.Value=$b.Done
     if(Test-Path -LiteralPath $file){ $i.Result=$file; $i.Script=$t.Values[0]; $i.Strength=$t.Values[3]; $i.Theme=$t.Values[4]; $i.Badge=Get-Look $i; $i.Thumb=Open-Picture $file 160 }
@@ -324,7 +363,7 @@ $ui.PhotoList.Add_SelectionChanged({ param($s,$e)
   if($script:bulk){ return }
   if($e.AddedItems.Count -eq 1){ Set-Current $e.AddedItems[0] } elseif($e.RemovedItems.Count -eq 1 -and $items.Contains($e.RemovedItems[0])){ Set-Current $e.RemovedItems[0] }
   Update-Screen })
-$ui.AddPhotos.Add_Click({ $d=New-Object Microsoft.Win32.OpenFileDialog; $d.Multiselect=$true; $d.Title='Add photos'; $d.Filter='Photos|*.jpg;*.jpeg;*.png;*.tif;*.tiff'; if($d.ShowDialog($window)){ Add-Photos $d.FileNames } })
+$ui.AddPhotos.Add_Click({ $d=New-Object Microsoft.Win32.OpenFileDialog; $d.Multiselect=$true; $d.Title='Add photos'; $d.Filter='Photos and RAW files|'+((($kinds -join ' ') -split ' ' | ForEach-Object { "*.$_" }) -join ';'); if($d.ShowDialog($window)){ Add-Photos $d.FileNames } })
 $ui.AddFolder.Add_Click({ $d=New-Object Windows.Forms.FolderBrowserDialog; $d.Description='Add every photo in a folder'; $d.ShowNewFolderButton=$false; if($d.ShowDialog() -eq 'OK'){ Add-Photos @($d.SelectedPath) } })
 $ui.SelectAll.Add_Click({ $script:bulk=$true; $ui.PhotoList.SelectAll(); $script:bulk=$false; Update-Screen })
 $ui.SelectNone.Add_Click({ $script:bulk=$true; $ui.PhotoList.UnselectAll(); $script:bulk=$false; Update-Screen })
