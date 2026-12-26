@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Bright & Airy Theme\Apply-BrightAiry.ps1" -In "D:\MyPhotos"

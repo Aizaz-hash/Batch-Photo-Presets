@@ -1,0 +1,9 @@
+[
+ ["image.mode.bits16",{}],
+ ["filter.cameraRaw",{"exposure":0.55,"highlights":-48,"temperature":-4,"tint":4,"contrast":-22,"shadows":48,"whites":6,"blacks":20,"texture":-6,"clarity":-10,"vibrance":4,"saturation":-14,"pointCurve":[[0,26],[64,86],[128,156],[192,214],[255,252]],"hslHue":[0,0,-4,10,0,-10,0,0],"hslSat":[-4,-6,-24,-28,-10,-16,0,0],"hslLum":[4,12,12,16,10,20,8,6],"gradeShadows":{"hue":205,"sat":12,"lum":4},"gradeMidtones":{"hue":340,"sat":4,"lum":0},"gradeHighlights":{"hue":195,"sat":7,"lum":0},"gradeBlending":65}],
+ ["layer.duplicate",{}],
+ ["filter.blur.gaussianBlur",{"radius":50}],
+ ["layer.setProps",{"blend":"Screen","opacity":0.08}],
+ ["layer.flattenImage",{}],
+ ["image.mode.bits8",{}]
+]
