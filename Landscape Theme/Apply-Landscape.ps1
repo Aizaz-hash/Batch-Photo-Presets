@@ -1,4 +1,4 @@
-# Adaptive Teal & Orange landscape theme. Originals are never changed; nothing is added to or removed from a photo.
+# Adaptive landscape theme. Originals are never changed; nothing is added to or removed from a photo.
 param([Parameter(Mandatory=$true)][string]$In,[string]$Out,[string[]]$Only,[int]$AtOnce=3,[string]$One)
 $cli='C:\Program Files\ArtCraft\PhotoCraft\photocraft-cli.exe'
 function Esc($j){ $j.Replace(' ','\u0020').Replace('"','\"') }
@@ -59,7 +59,7 @@ if($One){
 }
 
 $In=(Resolve-Path $In).Path
-if(-not $Out){ $Out=Join-Path $In 'Teal and Orange' }
+if(-not $Out){ $Out=Join-Path $In 'Landscape' }
 if($Out.TrimEnd('\') -eq $In.TrimEnd('\')){ throw 'Choose a different output folder, so your originals stay safe.' }
 New-Item -ItemType Directory -Force $Out | Out-Null
 # Photos already edited are skipped, so a stopped batch can be started again

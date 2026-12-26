@@ -1,10 +1,10 @@
 @echo off
-rem Drag a folder of photos onto this file. Edited copies go into a "Teal and Orange" folder inside it.
+rem Drag a folder of photos onto this file. Edited copies go into a "Landscape" folder inside it.
 if "%~1"=="" (
   echo Drag a folder of photos onto this file.
   pause
   exit /b
 )
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Apply-TealOrange.ps1" -In "%~1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Apply-Landscape.ps1" -In "%~1"
 pause
 
