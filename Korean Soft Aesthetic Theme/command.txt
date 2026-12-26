@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Korean Soft Aesthetic Theme\Apply-KoreanSoftAesthetic.ps1" -In "D:\MyPhotos"
