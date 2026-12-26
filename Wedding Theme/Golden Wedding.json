@@ -1,0 +1,20 @@
+[["select.saveSelection",{"name":"Subject"}],
+  ["select.loadSelection",{"channel":"Subject","invert":true}],["select.modify.feather",{"radius":3}],
+ ["filter.cameraRaw",{"temperature":21,"tint":5,"exposure":0.22,"contrast":16,"highlights":-40,"shadows":42,"whites":4,"blacks":-14,"texture":-4,"clarity":4,"vibrance":12,
+ "pointCurve":[[0,12],[64,60],[128,132],[192,200],[255,250]],
+ "hslHue":[0,3,-10,-30,-10,-6,0,0],"hslSat":[-10,-18,8,-25,-25,-22,-10,0],"hslLum":[8,26,8,2,0,4,0,0],
+ "gradeShadows":{"hue":22,"sat":12,"lum":0},"gradeMidtones":{"hue":34,"sat":12,"lum":2},"gradeHighlights":{"hue":38,"sat":36,"lum":0},"gradeBlending":60,"gradeBalance":10,
+ "sharpenAmount":35,"sharpenRadius":1,"sharpenMasking":60,"noiseColor":20}],
+ ["select.loadSelection",{"channel":"Subject","invert":true}],["select.modify.feather",{"radius":3}],
+ ["layer.newFillLayer.gradient",{"style":"radial","scale":150,"offset":[-42,-22],"stops":[[0,"#ffb45a"],[0.3,"#b8682a"],[0.65,"#4a2408"],[1,"#000000"]],"dither":true}],
+ ["layer.setProps",{"blend":"Screen","opacity":0.5}],
+ ["layer.flattenImage",{}],
+ ["select.loadSelection",{"channel":"Subject","invert":true}],["select.modify.feather",{"radius":3}],
+ ["layer.newAdjustmentLayer.curves",{"points":[[0,0],[64,42],[128,96],[200,170],[255,240]],"blue":[[0,0],[128,127],[255,250]],"red":[[0,0],[128,131],[255,255]]}],
+ ["layer.flattenImage",{}],
+ ["select.loadSelection",{"channel":"Subject"}],["select.modify.feather",{"radius":3}],
+ ["filter.cameraRaw",{"temperature":10,"tint":2,"exposure":0.46,"contrast":14,"highlights":-30,"shadows":26,"whites":4,"blacks":-18,"texture":-3,"clarity":4,"vibrance":6,"hslSat":[-4,-10,0,0,0,-16,0,0],"hslLum":[8,20,4,0,0,0,0,0],"sharpenAmount":35,"sharpenRadius":1,"sharpenMasking":60,"noiseColor":20}],
+ ["select.deselect",{}]
+]
+
+
