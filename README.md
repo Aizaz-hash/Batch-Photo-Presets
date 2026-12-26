@@ -27,11 +27,22 @@ Batch photo themes for [PhotoCraft](https://github.com/storytold/photocraft), th
 - PhotoCraft (made with version 0.24.6), installed in the default folder:
   `C:\Program Files\ArtCraft\PhotoCraft`
 
-If PhotoCraft is installed somewhere else, change the `$cli` path near the top of the theme's `.ps1` file.
+If PhotoCraft is installed somewhere else, change the `$cli` path near the top of each `.ps1` file you use.
 
 ## How to use
 
-### Preview and choose a theme
+### Photo editor
+
+Double-click `OPEN PHOTO EDITOR.cmd`, or drag photos or a folder onto it.
+
+1. Add photos and click the ones you want. Selected photos get an orange border and a tick.
+2. Choose a theme and set its strength. A preview appears on the current photo after a moment. The **Preview** button turns this on or off.
+3. Click **Apply** to use the theme on every selected photo. Nothing is saved yet.
+4. Click **Export** to save them at full size. Export runs the same theme scripts as the command line and never overwrites a file.
+
+Exports go into a folder named after the theme, next to your photos. Use **Choose folder** to save somewhere else, but not in the folder that holds the originals.
+
+### Quick launcher
 
 1. Drag a photo folder, or one or more photos, onto `DRAG PHOTOS HERE.cmd` in the main folder.
 2. A numbered preview opens, showing one of your photos in every theme.
@@ -68,6 +79,15 @@ Edited copies are saved as JPG in a new folder inside your photo folder, named a
 
 Themes with a `look.json` can be adjusted by editing the values in that file.
 
+### Photo types
+
+- **Pictures:** JPG, PNG, TIFF, WebP, HEIC, BMP, GIF, PSD, EXR, HDR, TGA and more.
+- **Camera RAW:** NEF, CR2, ARW, DNG, RAF, RW2, PEF, ORF and others that PhotoCraft can open. Some RAW types, such as compressed ORF, open only as the camera's built-in preview.
+- **Canon CR3 and AVIF** depend on Windows' own image extensions from the Microsoft Store.
+- **JPEG XL** does not open in PhotoCraft 0.24.6.
+
+Edited copies are always JPG. If `DSC_1.JPG` and `DSC_1.NEF` are in the same folder, the RAW copy is named `DSC_1_NEF.jpg`.
+
 ### Options
 
 | Option | What it does |
@@ -76,7 +96,7 @@ Themes with a `look.json` can be adjusted by editing the values in that file.
 | `-Strength 60` | Strength of the look, from 1 to 100 (default 100) |
 | `-AtOnce 4` | Number of photos edited at the same time (default 3) |
 
-JPG, PNG and TIFF files are supported. Subfolders are not included. Photos already in the output folder are skipped, so you can stop and restart a batch. To redo a photo, delete its edited copy first.
+Subfolders are not included. Photos already in the output folder are skipped, so you can stop and restart a batch. To redo a photo, delete its edited copy first.
 
 ## Known limits
 
