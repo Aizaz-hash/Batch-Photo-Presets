@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Clean Analog Theme\Apply-CleanAnalog.ps1" -In "D:\MyPhotos"
