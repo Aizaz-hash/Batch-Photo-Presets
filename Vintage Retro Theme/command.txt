@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Vintage Retro Theme\Apply-VintageRetro.ps1" -In "D:\MyPhotos"
