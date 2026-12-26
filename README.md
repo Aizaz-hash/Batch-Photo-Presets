@@ -1,5 +1,5 @@
-# PhotoEditingEffects
-
+# Batch-Photo-Presets
+Batch Photo Presets: 14 Free Looks for PhotoCraft
 Batch photo themes for [PhotoCraft](https://github.com/storytold/photocraft), the free, open-source photo editor. Drop a folder of photos onto a theme and get edited copies. Your originals are never changed.
 
 ## Themes
