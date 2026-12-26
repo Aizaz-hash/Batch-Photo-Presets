@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Cinematic Theme\Apply-Cinematic.ps1" -In "D:\MyPhotos"
