@@ -1,9 +1,14 @@
-# Personal photos
-*.jpg
-*.jpeg
-*.png
-*.tif
-*.tiff
+# Reference images and personal photos
+Approved look*
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+
+# Edited photo folders
+Golden Wedding/
+Teal and Orange/
 
 # Earlier theme version
 Old style (not used)/
