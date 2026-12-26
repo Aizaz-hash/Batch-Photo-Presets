@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Editorial Fashion Theme\Apply-EditorialFashion.ps1" -In "D:\MyPhotos"
