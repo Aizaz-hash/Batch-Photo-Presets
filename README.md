@@ -2,6 +2,12 @@
 Batch Photo Presets: 14 Free Looks for PhotoCraft
 Batch photo themes for [PhotoCraft](https://github.com/storytold/photocraft), the free, open-source photo editor. Drop a folder of photos onto a theme and get edited copies. Your originals are never changed.
 
+![The photo editor with three mountain photos selected and the Golden Hour theme applied](images/editor.png)
+
+## Before and after
+
+![Original photos next to the Landscape, Golden Hour and Fine Art Black & White themes](images/before-after.jpg)
+
 ## Themes
 
 | Theme | Look |
@@ -20,6 +26,10 @@ Batch photo themes for [PhotoCraft](https://github.com/storytold/photocraft), th
 | **Golden Hour Theme** | Warm late-afternoon light with a soft glow. |
 | **Japanese Street Film Theme** | Natural greens, cool shadows and film grain. |
 | **Minimalist Clean Theme** | A light, natural clean-up without a filter look. |
+
+The same photo in all 14 themes, at full strength:
+
+![One lake and mountain photo shown in the original and all 14 themes](images/themes.jpg)
 
 ## Requirements
 
