@@ -1,0 +1,9 @@
+# Personal photos
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+
+# Earlier theme version
+Old style (not used)/

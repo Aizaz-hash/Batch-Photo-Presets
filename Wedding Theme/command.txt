@@ -1,1 +1,1 @@
-powershell -ExecutionPolicy Bypass -File "D:\PhotoCraft Wedding Theme\Apply-GoldenWedding.ps1" -In "D:\asfand-wedding"
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Wedding Theme\Apply-GoldenWedding.ps1" -In "D:\asfand-wedding"

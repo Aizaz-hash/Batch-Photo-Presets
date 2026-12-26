@@ -1,1 +1,1 @@
-powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Landscape Theme\Apply-CinematicLandscape.ps1" -In "D:\captured-wallpapers"
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Landscape Theme\Apply-TealOrange.ps1" -In "D:\captured-wallpapers"
