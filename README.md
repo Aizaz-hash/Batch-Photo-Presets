@@ -82,3 +82,7 @@ JPG, PNG and TIFF files are supported. Subfolders are not included. Photos alrea
 
 - **Wedding:** if no clear face is found, the whole photo gets the golden look, including any people in it. In group photos, a sleeve or small area can sometimes be missed.
 - **Landscape:** detail in pure white, overexposed areas cannot be recovered. Strong sharpening can leave a thin dark edge between bright mountains and the sky.
+
+## License
+
+Copyright 2026 Aizaz-hash. Licensed under the [Apache License 2.0](LICENSE).
