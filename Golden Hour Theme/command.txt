@@ -1,0 +1,1 @@
+powershell -ExecutionPolicy Bypass -File "D:\PhotoCraftThemes\Golden Hour Theme\Apply-GoldenHour.ps1" -In "D:\MyPhotos"
