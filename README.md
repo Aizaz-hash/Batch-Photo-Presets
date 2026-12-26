@@ -31,6 +31,21 @@ If PhotoCraft is installed somewhere else, change the `$cli` path near the top o
 
 ## How to use
 
+### Preview and choose a theme
+
+1. Drag a photo folder, or one or more photos, onto `DRAG PHOTOS HERE.cmd` in the main folder.
+2. A numbered preview opens, showing one of your photos in every theme.
+3. Type the number of the theme you like, or `N` to preview another photo.
+4. Type a strength from 1 to 100. Lower is more subtle.
+
+The edited folder opens when it's done, and you can then try another theme. Or run it as a command:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File ".\Photo-Themes.ps1" "D:\MyPhotos"
+```
+
+### Use one theme directly
+
 **Drag and drop:** open a theme folder and drag your photo folder onto `DRAG PHOTO FOLDER HERE.cmd`.
 
 **Command line:** run these from the main folder.
@@ -49,7 +64,7 @@ powershell -ExecutionPolicy Bypass -File ".\Cinematic Theme\Apply-Cinematic.ps1"
 
 Every theme works the same way: run the `.ps1` in its folder and give it your photo folder.
 
-Edited copies are saved as JPG in a new folder inside your photo folder, named after the theme (`Golden Wedding` for the Wedding theme).
+Edited copies are saved as JPG in a new folder inside your photo folder, named after the theme (`Golden Wedding` for the Wedding theme). Below full strength, the number is added, such as `Cinematic 60`.
 
 Themes with a `look.json` can be adjusted by editing the values in that file.
 
@@ -58,11 +73,12 @@ Themes with a `look.json` can be adjusted by editing the values in that file.
 | Option | What it does |
 |---|---|
 | `-Out "D:\Edited"` | Saves to a different folder |
+| `-Strength 60` | Strength of the look, from 1 to 100 (default 100) |
 | `-AtOnce 4` | Number of photos edited at the same time (default 3) |
 
 JPG, PNG and TIFF files are supported. Subfolders are not included. Photos already in the output folder are skipped, so you can stop and restart a batch. To redo a photo, delete its edited copy first.
 
 ## Known limits
 
-- **Wedding:** photos without a clear face are skipped. In group photos, a sleeve or small area can sometimes be missed.
+- **Wedding:** if no clear face is found, the whole photo gets the golden look, including any people in it. In group photos, a sleeve or small area can sometimes be missed.
 - **Landscape:** detail in pure white, overexposed areas cannot be recovered. Strong sharpening can leave a thin dark edge between bright mountains and the sky.

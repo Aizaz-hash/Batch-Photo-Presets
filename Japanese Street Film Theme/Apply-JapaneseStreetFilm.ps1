@@ -1,7 +1,14 @@
 # Applies this theme (settings in look.json) to a folder of photos. Originals are never changed.
-param([Parameter(Mandatory=$true)][string]$In,[string]$Out,[string[]]$Only,[int]$AtOnce=3,[string]$One)
+param([Parameter(Mandatory=$true)][string]$In,[string]$Out,[string[]]$Only,[int]$AtOnce=3,[ValidateRange(1,100)][int]$Strength=100,[string]$One)
 $cli='C:\Program Files\ArtCraft\PhotoCraft\photocraft-cli.exe'
 function Esc($j){ $j.Replace(' ','\u0020').Replace('"','\"') }
+# Below 100% strength, the untouched original is laid over the finished edit
+function Get-Blend($photo){
+  if($Strength -ge 100){ return }
+  $place=(@{path=$photo;smartObject=$false} | ConvertTo-Json -Compress).Replace(' ','\u0020').Replace('"','\"')
+  $see=(@{opacity=(100-$Strength)/100} | ConvertTo-Json -Compress).Replace('"','\"')
+  '--cmd','select.deselect','--cmd','layer.flattenImage','--cmd','file.placeEmbedded','--params',$place,'--cmd','layer.setProps','--params',$see
+}
 function Limit($v,$lo,$hi){ [Math]::Max($lo,[Math]::Min($hi,$v)) }
 $Theme=$PSScriptRoot; $title=(Split-Path $Theme -Leaf) -replace ' Theme$',''
 
@@ -24,14 +31,14 @@ if($One){
       $q.exposure=[Math]::Round($q.exposure+$lift,2); $q.highlights=[int](Limit ($q.highlights-30*$hot) -100 100) }
     if($st[0] -eq 'filter.blur.gaussianBlur'){ $q.radius=[Math]::Round([Math]::Max(0.5,$q.radius*$long/4496),1) }
     $a+='--cmd',$st[0],'--params',(Esc ($q | ConvertTo-Json -Compress -Depth 9)) }
-  $a+='--out',$dest,'--quality','95'
+  $a+=Get-Blend $One; $a+='--out',$dest,'--quality','95'
   $log=& $cli @a 2>&1
   if($LASTEXITCODE -eq 0 -and (Test-Path $dest)){ "OK      $name" } else { "FAILED  $name  $($log | Select-Object -Last 2)" }
   return
 }
 
 $In=(Resolve-Path $In).Path
-if(-not $Out){ $Out=Join-Path $In $title }
+if(-not $Out){ $Out=Join-Path $In ($title+$(if($Strength -lt 100){" $Strength"})) }
 if($Out.TrimEnd('\') -eq $In.TrimEnd('\')){ throw 'Choose a different output folder, so your originals stay safe.' }
 New-Item -ItemType Directory -Force $Out | Out-Null
 # Photos already edited are skipped, so a stopped batch can be started again
@@ -41,7 +48,7 @@ $jobs=@(); $done=0
 foreach($p in $todo){
   while(@($jobs | Where-Object State -eq 'Running').Count -ge $AtOnce){ Start-Sleep -Milliseconds 200 }
   foreach($j in @($jobs | Where-Object State -ne 'Running')){ $done++; "[$done/$($todo.Count)] $(Receive-Job $j)"; Remove-Job $j; $jobs=@($jobs | Where-Object Id -ne $j.Id) }
-  $jobs+=Start-Job -ArgumentList $PSCommandPath,$p.FullName,$Out { param($me,$f,$o) & $me -In $o -One $f -Out $o }
+  $jobs+=Start-Job -ArgumentList $PSCommandPath,$p.FullName,$Out,$Strength { param($me,$f,$o,$st) & $me -In $o -One $f -Out $o -Strength $st }
 }
 foreach($j in $jobs){ $r=Receive-Job $j -Wait; $done++; "[$done/$($todo.Count)] $r"; Remove-Job $j }
 'Finished.'
