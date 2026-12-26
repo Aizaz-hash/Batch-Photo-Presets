@@ -106,3 +106,7 @@ Subfolders are not included. Photos already in the output folder are skipped, so
 ## License
 
 Copyright 2026 Aizaz-hash. Licensed under the [Apache License 2.0](LICENSE).
+
+---
+
+Made with care by [Aizaz-hash](https://github.com/Aizaz-hash). Free and open source. If these themes help you, a star on the repo is appreciated.

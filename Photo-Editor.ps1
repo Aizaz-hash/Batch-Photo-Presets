@@ -2,7 +2,14 @@
 # All editing and exporting is done by the theme scripts (Apply-*.ps1). Originals are never changed.
 # Optional: give it photos or a photo folder to open, and -Out for the export folder.
 [CmdletBinding(PositionalBinding=$false)]
-param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Photos,[string]$Out)
+param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Photos,[string]$Out,[switch]$NoConsole)
+# Started from a console: open the editor again without one, so only the editor window shows.
+# "-WindowStyle Hidden" is not enough, because Windows Terminal keeps its window open.
+if(-not $NoConsole){
+  $list=@($Photos | Where-Object { $_ }); if($Out){ $list=@('-Out',$Out)+$list }
+  $quoted=@($list | ForEach-Object { if($_ -eq '-Out'){ $_ } else { '"'+($_ -replace '(\\+)$','$1$1')+'"' } }) -join ' '
+  Start-Process conhost.exe "--headless powershell -NoProfile -STA -ExecutionPolicy Bypass -File `"$PSCommandPath`" -NoConsole $quoted"
+  exit }
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Windows.Forms
 trap { [void][Windows.MessageBox]::Show("$_`n`n$($_.InvocationInfo.PositionMessage)",'Photo editor','OK','Error'); exit 1 }
 
@@ -71,7 +78,7 @@ public class PhotoItem : INotifyPropertyChanged {
   </Window.Resources>
   <Grid Margin="12">
     <Grid.ColumnDefinitions><ColumnDefinition Width="304"/><ColumnDefinition Width="*"/><ColumnDefinition Width="250"/></Grid.ColumnDefinitions>
-    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
     <DockPanel>
       <UniformGrid DockPanel.Dock="Top" Columns="2" Margin="0,0,0,8">
@@ -113,6 +120,7 @@ public class PhotoItem : INotifyPropertyChanged {
       <ListBox x:Name="ThemeList" AutomationProperties.Name="Themes" Background="#252525" BorderThickness="0" ItemContainerStyle="{StaticResource ThemeRow}" DisplayMemberPath="Name"/>
     </DockPanel>
 
+    <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,8,0,0" HorizontalAlignment="Center" FontSize="12" Foreground="#B0B0B0">Made with care by <Hyperlink x:Name="GitHub" NavigateUri="https://github.com/Aizaz-hash" Foreground="#F0A830" ToolTip="https://github.com/Aizaz-hash">Aizaz-hash</Hyperlink>. Free and open source.</TextBlock>
     <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,12,0,0" MinHeight="30">
       <Button x:Name="OpenOut" DockPanel.Dock="Right" Content="Open exported folder" Padding="10,4" Visibility="Collapsed"/>
       <ProgressBar x:Name="Progress" DockPanel.Dock="Right" Width="220" Height="8" Margin="12,0" Background="#3A3A3A" Foreground="#F0A830" BorderThickness="0" Visibility="Collapsed"/>
@@ -379,6 +387,7 @@ $ui.PreviewSwitch.Add_Click({ $script:previewOn=-not $script:previewOn; $script:
 $ui.Apply.Add_Click({ Invoke-Apply }); $ui.Export.Add_Click({ Invoke-Export })
 $ui.ChooseOut.Add_Click({ $d=New-Object Windows.Forms.FolderBrowserDialog; $d.Description='Choose where exported photos are saved'; if($script:outDir -and (Test-Path -LiteralPath $script:outDir)){ $d.SelectedPath=$script:outDir }; if($d.ShowDialog() -eq 'OK'){ $script:outDir=$d.SelectedPath; Update-Screen } })
 $ui.DefaultOut.Add_Click({ $script:outDir=$null; Update-Screen })
+$ui.GitHub.Add_RequestNavigate({ param($from,$e) Start-Process $e.Uri.AbsoluteUri; $e.Handled=$true })
 $ui.OpenOut.Add_Click({ if($script:lastOut){ Start-Process explorer.exe "`"$($script:lastOut)`"" } })
 $window.Add_DragOver({ param($s,$e) $e.Effects=if($e.Data.GetDataPresent([Windows.DataFormats]::FileDrop)){'Copy'}else{'None'}; $e.Handled=$true })
 $window.Add_Drop({ param($s,$e) if($e.Data.GetDataPresent([Windows.DataFormats]::FileDrop)){ Add-Photos $e.Data.GetData([Windows.DataFormats]::FileDrop) } })
